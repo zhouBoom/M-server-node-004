@@ -69,7 +69,7 @@ const userName = ref<string>(localStorage.getItem('userName') || `用户${Math.f
 // 获取项目 ID
 const projectId = computed(() => route.params.id as string);
 // WebSocket 连接状态
-const isWsConnected = computed(() => wsClient.isConnected());
+const isWsConnected = ref(false);
 
 // 计算属性：总票数
 const totalVotes = computed(() => {
@@ -414,6 +414,7 @@ onMounted(() => {
   
   // 监听 WebSocket 连接打开事件
   wsClient.onOpen(() => {
+    isWsConnected.value = true;
     // 连接建立后，获取活动历史
     fetchActivityHistory();
     
@@ -426,6 +427,11 @@ onMounted(() => {
     }
   });
   
+  // 监听 WebSocket 连接关闭事件
+  wsClient.onClose(() => {
+    isWsConnected.value = false;
+  });
+  
   // 如果没有客户端 ID，生成一个并保存
   if (!clientId.value) {
     clientId.value = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
@@ -435,24 +441,7 @@ onMounted(() => {
     localStorage.setItem('userName', userName.value);
   }
   
-  // 模拟初始活动数据
-  setTimeout(() => {
-    for (let i = 0; i < 5; i++) {
-      const activity: DocumentActivity = {
-        id: `activity-${i}`,
-        userId: `user-${i}`,
-        userName: generateRandomUserName(),
-        actionType: ['add', 'delete', 'edit'][Math.floor(Math.random() * 3)] as 'add' | 'delete' | 'edit',
-        cursorPosition: Math.floor(Math.random() * 1000),
-        timestamp: new Date().toISOString(),
-        content: i % 2 === 0 ? '这是一段新添加的内容' : undefined,
-        oldContent: i % 2 === 1 ? '这是一段被删除的内容' : undefined
-      };
-      activities.value.unshift(activity);
-    }
-    updateUniqueUsers();
-    applyActivityFilter();
-  }, 1000);
+  
 });
 
 onBeforeUnmount(() => {
@@ -618,6 +607,7 @@ onBeforeUnmount(() => {
                   placeholder="选择用户"
                   size="small"
                   clearable
+                  @change="applyActivityFilter"
                 >
                   <el-option label="所有用户" value="" />
                   <el-option
@@ -635,6 +625,7 @@ onBeforeUnmount(() => {
                   placeholder="选择操作类型"
                   size="small"
                   clearable
+                  @change="applyActivityFilter"
                 >
                   <el-option label="所有操作" value="" />
                   <el-option label="新增" value="add" />
